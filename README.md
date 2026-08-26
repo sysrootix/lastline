@@ -2,7 +2,7 @@
 
 A site that eats itself.
 
-The page is a body. Click a piece you can see — NAME, SKIN, VOICE, HEART — mock-pay, watch it break. Sixteen organs. The heart stays locked until eight others are dead. When the heart is paid: black screen, one word, **EMPTY**.
+One specimen on a black field. Touch a piece of the page, mock-pay, watch it break. The heart stays locked until eight other organs are dead. When the heart is paid: **EMPTY**.
 
 **Live:** https://sysrootix.github.io/lastline/
 

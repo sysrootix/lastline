@@ -6,25 +6,27 @@ const HEART_STEP = 10;
 const HEART_NEED = 8;
 
 const organs = [
-  { id: "name", label: "NAME", hint: "The title. Letters peel off.", ms: 820 },
-  { id: "mark", label: "MARK", hint: "The eyebrow slips its tracking.", ms: 520 },
-  { id: "lede", label: "LEDE", hint: "The sentence shears apart.", ms: 700 },
-  { id: "pulse", label: "PULSE", hint: "The count rolls, then seizes.", ms: 640 },
-  { id: "meter", label: "METER", hint: "The price readout stretches wrong.", ms: 480 },
-  { id: "skin", label: "SKIN", hint: "The black bleeds to bone.", ms: 740 },
-  { id: "blood", label: "BLOOD", hint: "The bone accent drains.", ms: 600 },
-  { id: "ghost", label: "GHOST", hint: "Muted type vanishes into the page.", ms: 520 },
-  { id: "voice", label: "VOICE", hint: "Serif jitters, then goes Times.", ms: 780 },
-  { id: "mono", label: "MONO", hint: "The mono stack stutters into Courier.", ms: 560 },
-  { id: "scale", label: "SCALE", hint: "Type sizes go feral.", ms: 800 },
-  { id: "grid", label: "GRID", hint: "Spacing slams inward.", ms: 500 },
-  { id: "edge", label: "EDGE", hint: "Rules flash, then vanish.", ms: 440 },
-  { id: "frame", label: "FRAME", hint: "The page rips out of its width.", ms: 620 },
-  { id: "hand", label: "HAND", hint: "The expensive cursor dies.", ms: 400 },
-  { id: "heart", label: "HEART", hint: "Flatline. Then nothing.", ms: 900 }
+  { id: "name", label: "NAME", see: "The title loses its letters. They peel and stay as wreckage.", ms: 820 },
+  { id: "mark", label: "MARK", see: "The registration mark slips and never sits true again.", ms: 520 },
+  { id: "lede", label: "LEDE", see: "The sentence splits. The words do not come back.", ms: 700 },
+  { id: "pulse", label: "PULSE", see: "The count rolls like a dying meter, then seizes.", ms: 640 },
+  { id: "meter", label: "METER", see: "The price stretches until it is hard to trust.", ms: 480 },
+  { id: "skin", label: "SKIN", see: "The black field bleeds to bone. The room changes color.", ms: 740 },
+  { id: "blood", label: "BLOOD", see: "The warm accent drains. Nothing is gold anymore.", ms: 600 },
+  { id: "ghost", label: "GHOST", see: "The quiet word sinks into the page and does not return.", ms: 520 },
+  { id: "voice", label: "VOICE", see: "The serif jitters, then collapses into Times.", ms: 780 },
+  { id: "mono", label: "MONO", see: "The mono stack stutters into Courier.", ms: 560 },
+  { id: "scale", label: "SCALE", see: "Type sizes go feral. Hierarchy panics.", ms: 800 },
+  { id: "grid", label: "GRID", see: "Spacing slams inward. The air leaves.", ms: 500 },
+  { id: "edge", label: "EDGE", see: "The hairline flashes, then vanishes.", ms: 440 },
+  { id: "frame", label: "FRAME", see: "The page rips out of its width.", ms: 620 },
+  { id: "hand", label: "HAND", see: "The expensive cursor dies. You get the system’s hand.", ms: 400 },
+  { id: "heart", label: "HEART", see: "A flatline. Then the site is EMPTY.", ms: 900 }
 ];
 
 const REDUCE = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const FINE = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+
 const live = document.getElementById("live");
 const countEl = document.getElementById("count");
 const priceEl = document.getElementById("price");
@@ -38,10 +40,9 @@ const payPreview = document.getElementById("pay-preview");
 const hud = document.getElementById("hud");
 const hudName = document.getElementById("hud-name");
 const hudPrice = document.getElementById("hud-price");
-const autopsy = document.getElementById("autopsy");
-const autopsyBody = document.getElementById("autopsy-body");
 const wipe = document.getElementById("wipe");
 const flatline = document.getElementById("flatline");
+const whisper = document.getElementById("whisper");
 const html = document.documentElement;
 
 const params = new URLSearchParams(location.search);
@@ -54,14 +55,18 @@ if (params.get("reset") === "1") {
 const killed = loadKilled();
 let pending = null;
 let busy = false;
+let aimed = null;
+let armed = null;
 
 prepName();
 prepLede();
-bindOrgans();
 applySaved();
 sync();
+bind();
 
 if (killed.includes("heart")) die(false);
+if (killed.length || REDUCE) whisper.hidden = true;
+else setTimeout(() => { whisper.hidden = true; }, 1500);
 
 function loadKilled() {
   try {
@@ -130,63 +135,128 @@ function prepLede() {
   const el = document.getElementById("lede");
   const words = el.textContent.trim().split(/\s+/);
   el.textContent = "";
-  words.forEach((word, i) => {
+  words.forEach((word) => {
     const s = document.createElement("span");
     s.className = "word";
     s.textContent = word;
-    el.append(s, i < words.length - 1 ? document.createTextNode(" ") : "");
+    el.append(s, " ");
   });
 }
 
-function bindOrgans() {
-  document.querySelectorAll("[data-organ]").forEach((el) => {
-    const id = el.dataset.organ;
-    el.addEventListener("click", (e) => {
-      e.stopPropagation();
-      openSheet(id);
-    });
-    el.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" || e.key === " ") {
-        e.preventDefault();
-        openSheet(id);
-      }
-    });
-    el.addEventListener("pointerenter", (e) => showHud(id, e));
-    el.addEventListener("pointermove", (e) => showHud(id, e));
-    el.addEventListener("pointerleave", hideHud);
+function organFromEvent(e) {
+  const stack = document.elementsFromPoint(e.clientX, e.clientY);
+  for (const node of stack) {
+    if (!(node instanceof Element)) continue;
+    if (node.closest("#overlay, #hud, #whisper, #keep")) continue;
+    const hit = node.closest("[data-organ]");
+    if (!hit) continue;
+    const id = hit.dataset.organ;
+    if (killed.includes(id)) continue;
+    return id;
+  }
+  return null;
+}
+
+function nodeFor(id) {
+  return document.querySelector('[data-organ="' + id + '"]');
+}
+
+function bind() {
+  document.addEventListener("pointermove", (e) => {
+    if (!FINE || busy || !overlay.hidden) return;
+    const id = organFromEvent(e);
+    if (id) aim(id, e);
+    else clearAim();
   });
 
-  live.addEventListener("click", (e) => {
-    if (e.target === live && !killed.includes("skin")) openSheet("skin");
+  document.addEventListener("pointerdown", (e) => {
+    if (e.target.closest("#overlay")) return;
+    const id = organFromEvent(e);
+    if (!id) return;
+    if (!FINE) {
+      hud.classList.add("dock");
+      aim(id, e);
+      if (armed === id) openSheet(id);
+      else {
+        armed = id;
+        openSheet(id);
+      }
+      return;
+    }
+    openSheet(id);
   });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !overlay.hidden) {
+      closeSheet();
+      return;
+    }
+    const el = document.activeElement;
+    if (!el || !el.closest) return;
+    const hit = el.closest("[data-organ]");
+    if (!hit) return;
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      openSheet(hit.dataset.organ);
+    }
+  });
+
+  document.querySelectorAll("[data-organ]").forEach((el) => {
+    el.addEventListener("focus", () => {
+      const id = el.dataset.organ;
+      if (killed.includes(id)) return;
+      aim(id, dummyEvent(el));
+      if (!FINE) hud.classList.add("dock");
+    });
+  });
+}
+
+function dummyEvent(el) {
+  const r = el.getBoundingClientRect();
+  return { clientX: r.left + r.width / 2, clientY: r.top };
+}
+
+function aim(id, e) {
+  if (aimed !== id) {
+    document.querySelectorAll(".is-aim").forEach((n) => n.classList.remove("is-aim"));
+    aimed = id;
+    const el = nodeFor(id);
+    if (el && !killed.includes(id)) el.classList.add("is-aim");
+    html.dataset.aim = id;
+  }
+  showHud(id, e);
+}
+
+function clearAim() {
+  aimed = null;
+  html.removeAttribute("data-aim");
+  document.querySelectorAll(".is-aim").forEach((n) => n.classList.remove("is-aim"));
+  if (FINE) hideHud();
 }
 
 function showHud(id, e) {
-  if (killed.includes(id) || busy) return;
   const organ = byId(id);
   const locked = id === "heart" && !heartOpen();
   hudName.textContent = organ.label;
-  hudPrice.textContent = locked
-    ? "locked · " + (HEART_NEED - othersDead()) + " more"
-    : "$" + organPrice(id);
+  hudPrice.textContent = locked ? "not yet" : "$" + organPrice(id);
   hud.hidden = false;
-  const x = Math.min(window.innerWidth - 160, e.clientX + 14);
-  const y = Math.max(12, e.clientY - 36);
+  if (hud.classList.contains("dock")) return;
+  const x = Math.min(window.innerWidth - 170, (e && e.clientX || 0) + 16);
+  const y = Math.max(10, (e && e.clientY || 0) - 38);
   hud.style.left = x + "px";
   hud.style.top = y + "px";
-  html.classList.toggle("aim-skin", id === "skin");
 }
 
 function hideHud() {
   hud.hidden = true;
-  html.classList.remove("aim-skin");
+  hud.classList.remove("dock");
 }
 
 function markTarget(id) {
-  const el = document.querySelector('[data-organ="' + id + '"]');
+  const el = nodeFor(id);
   if (el) {
-    el.classList.add("is-killed");
-    el.classList.remove("is-locked");
+    el.classList.remove("is-aim");
+    el.setAttribute("aria-disabled", "true");
   }
 }
 
@@ -256,14 +326,14 @@ function scatterName(animate) {
   const glyphs = document.querySelectorAll("#name .glyph");
   glyphs.forEach((s, i) => {
     const dx = (i - glyphs.length / 2) * 22 + (Math.random() * 36 - 18);
-    const dy = 64 + Math.random() * 110;
+    const dy = 70 + Math.random() * 110;
     const rot = (i % 2 ? 1 : -1) * (10 + Math.random() * 22);
     s.style.setProperty("--dx", dx + "px");
     s.style.setProperty("--dy", dy + "px");
     s.style.setProperty("--rot", rot + "deg");
     if (!animate || REDUCE) {
       s.style.transform = "translate(" + dx + "px," + dy + "px) rotate(" + rot + "deg)";
-      s.style.opacity = "0.18";
+      s.style.opacity = "0.2";
     }
   });
 }
@@ -271,7 +341,7 @@ function scatterName(animate) {
 async function rollPulse(ms) {
   const start = performance.now();
   while (performance.now() - start < ms - 80) {
-    countEl.textContent = String(Math.floor(Math.random() * 90)).padStart(2, "0") + " organs left";
+    countEl.textContent = String(Math.floor(Math.random() * 90));
     await wait(42);
   }
   syncStatus();
@@ -284,11 +354,12 @@ function openSheet(id) {
   pending = { id, locked };
   payMeta.textContent = organ.label;
   payPreview.textContent = locked
-    ? "Eight organs must die first. Then the heart can be bought."
-    : organ.hint;
+    ? "It will not sell until eight other pieces are gone. It is still beating."
+    : organ.see;
   payKicker.textContent = locked ? "Still beating" : "Still live until you pay";
-  payBtn.disabled = locked;
-  payBtn.textContent = locked ? "LOCKED" : "PAY $" + organPrice(id);
+  payBtn.classList.toggle("is-wait", locked);
+  payBtn.setAttribute("aria-disabled", locked ? "true" : "false");
+  payBtn.textContent = locked ? "NOT YET" : "PAY $" + organPrice(id);
   hideHud();
   overlay.hidden = false;
   payBtn.focus();
@@ -312,6 +383,8 @@ async function pay() {
   sheet.classList.remove("is-press");
   payBtn.classList.remove("is-press");
   pending = null;
+  armed = null;
+  clearAim();
 
   killed.push(id);
   save();
@@ -325,29 +398,25 @@ function die(animate) {
   closeSheet();
   hideHud();
   live.hidden = true;
+  document.querySelector(".status").hidden = true;
   overlay.hidden = true;
   voidEl.hidden = false;
   document.body.classList.add("is-dead");
-  if (!animate || REDUCE) return;
+  if (animate && !REDUCE) voidEl.classList.add("is-in");
 }
 
 function sync() {
   syncStatus();
-  document.querySelector('[data-organ="heart"]').classList.toggle("is-locked", !heartOpen());
-  autopsy.hidden = killed.length === 0;
-  autopsyBody.textContent = killed.map((id) => byId(id).label).join(" · ") || "";
+  html.classList.toggle("heart-open", heartOpen());
 }
 
 function syncStatus() {
   const n = remaining();
-  countEl.textContent = n + (n === 1 ? " organ left" : " organs left");
-  priceEl.textContent = "next $" + cheapest();
+  countEl.textContent = String(n);
+  priceEl.textContent = "$" + cheapest();
 }
 
 payBtn.addEventListener("click", pay);
 overlay.addEventListener("click", (e) => {
   if (e.target === overlay) closeSheet();
-});
-document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && !overlay.hidden) closeSheet();
 });
