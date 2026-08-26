@@ -1,6 +1,11 @@
 const KEY = "lastline.deleted";
 const BASE = 2;
 const FILES = ["index.html", "styles.css", "app.js"];
+const PROTECTED_IDS = new Set([
+  "live", "source", "overlay", "pay-btn", "pay-kicker", "pay-meta",
+  "pay-preview", "keep", "live-css", "base-css", "void", "count", "price"
+]);
+const PROTECTED_TAGS = new Set(["html", "head", "body", "script", "style", "meta", "main"]);
 
 const live = document.getElementById("live");
 const sourceEl = document.getElementById("source");
@@ -11,6 +16,8 @@ const overlay = document.getElementById("overlay");
 const payBtn = document.getElementById("pay-btn");
 const payMeta = document.getElementById("pay-meta");
 const payPreview = document.getElementById("pay-preview");
+const liveCss = document.getElementById("live-css");
+const baseCss = document.getElementById("base-css");
 
 const params = new URLSearchParams(location.search);
 if (params.get("reset") === "1") {
@@ -36,6 +43,7 @@ async function init() {
       files.push({ name, lines: [`/* could not load ${name} */`] });
     }
   }
+  mutateLive();
   draw();
 }
 
@@ -64,6 +72,117 @@ function remaining() {
 
 function price() {
   return BASE + deleted.size;
+}
+
+function remainingText(name) {
+  const file = files.find((f) => f.name === name);
+  if (!file) return "";
+  return file.lines
+    .filter((_, i) => !deleted.has(name + ":" + (i + 1)))
+    .join("\n");
+}
+
+function mutateLive() {
+  applyLiveCss();
+  applyLiveHtml();
+}
+
+function applyLiveCss() {
+  liveCss.textContent = remainingText("styles.css");
+  if (baseCss) baseCss.disabled = true;
+}
+
+function applyLiveHtml() {
+  restoreEaten();
+  const file = files.find((f) => f.name === "index.html");
+  if (!file) return;
+  let wounds = 0;
+  file.lines.forEach((text, i) => {
+    if (!deleted.has("index.html:" + (i + 1))) return;
+    wounds += 1;
+    eatHtmlLine(text);
+  });
+  const hero = document.querySelector(".hero");
+  if (hero && wounds) hero.classList.add("is-glitched");
+}
+
+function restoreEaten() {
+  document.querySelectorAll("[data-eaten]").forEach((el) => {
+    if (el.dataset.orig != null) el.innerHTML = el.dataset.orig;
+    el.hidden = false;
+    el.removeAttribute("data-eaten");
+    el.removeAttribute("data-orig");
+  });
+  document.querySelector(".hero")?.classList.remove("is-glitched");
+}
+
+function eatHtmlLine(text) {
+  const trimmed = text.trim();
+  if (!trimmed || trimmed.startsWith("<!") || trimmed.startsWith("</")) {
+    return;
+  }
+
+  const m = trimmed.match(/^<([a-zA-Z][\w:-]*)\b([^>]*)/);
+  if (!m) return;
+
+  const tag = m[1].toLowerCase();
+  const attrs = m[2];
+  const idm = attrs.match(/\bid=["']([^"']+)["']/);
+  const clm = attrs.match(/\bclass=["']([^"']+)["']/);
+  const hrefm = attrs.match(/\bhref=["']([^"']+)["']/);
+
+  if (tag === "link") {
+    eatLink(attrs, hrefm && hrefm[1]);
+    return;
+  }
+  if (tag === "title") {
+    document.title = "";
+    return;
+  }
+  if (PROTECTED_TAGS.has(tag)) return;
+  if (idm && PROTECTED_IDS.has(idm[1])) return;
+
+  let sel = tag;
+  if (idm) sel = "#" + cssEscape(idm[1]);
+  else if (clm) {
+    const cls = clm[1].trim().split(/\s+/).map(cssEscape).join(".");
+    sel = tag + "." + cls;
+  }
+
+  const el = document.querySelector(sel);
+  if (!el || isProtectedNode(el)) return;
+
+  el.dataset.eaten = "1";
+  if (!el.children.length || tag === "p" || tag === "h1" || tag === "span") {
+    el.dataset.orig = el.innerHTML;
+    el.innerHTML = "";
+  }
+  el.hidden = true;
+}
+
+function eatLink(attrs, href) {
+  if (!href) return;
+  if (/styles\.css/.test(href) && baseCss) baseCss.disabled = true;
+  if (/fonts\.(googleapis|gstatic)/.test(href) || /rel=["']preconnect/.test(attrs)) {
+    document.querySelectorAll(
+      'link[href*="fonts.googleapis"], link[href*="fonts.gstatic"], link[rel="preconnect"]'
+    ).forEach((node) => node.remove());
+  }
+  if (/\brel=["']icon/.test(attrs)) {
+    document.querySelectorAll('link[rel="icon"]').forEach((node) => node.remove());
+  }
+}
+
+function isProtectedNode(el) {
+  if (PROTECTED_IDS.has(el.id)) return true;
+  if (el.closest("#source, #overlay, #keep, #live-css, .status, .sheet")) return true;
+  if (el.classList.contains("status") || el.classList.contains("source")) return true;
+  return false;
+}
+
+function cssEscape(value) {
+  if (window.CSS && CSS.escape) return CSS.escape(value);
+  return value.replace(/[^\w-]/g, "\\$&");
 }
 
 function draw() {
@@ -145,6 +264,7 @@ async function pay() {
 
   deleted.add(id);
   save();
+  mutateLive();
   row.classList.add("is-struck");
   row.disabled = true;
 
