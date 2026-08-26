@@ -3,52 +3,73 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>LASTLINE — pay to delete a line</title>
-  <meta name="description" content="A site that eats itself. Pay to delete a line of this page’s own source. When it’s empty, the site dies.">
+  <title>LASTLINE — pay to kill a piece</title>
+  <meta name="description" content="A site that eats itself. Click a piece of the page, pay, it breaks. When the heart goes, the site dies.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect fill='%23000000' width='32' height='32'/%3E%3Ctext x='5' y='23' fill='%23e4d5bc' font-size='18' font-family='serif'%3EL%3C/text%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=Instrument+Serif:ital@0;1&amp;display=swap" rel="stylesheet">
-  <link id="base-css" rel="stylesheet" href="styles.css">
-  <style id="live-css"></style>
+  <link rel="stylesheet" href="styles.css">
   <style id="keep">
-    #overlay[hidden], #void[hidden], #live[hidden] { display: none !important; }
+    #overlay[hidden], #void[hidden], #live[hidden], #hud[hidden], #wipe[hidden], #flatline[hidden] { display: none !important; }
     #overlay:not([hidden]) { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; background: #000000eb; padding: 1.25rem; color: #f3eee6; }
     #pay-kicker, #pay-meta, #pay-preview { color: #f3eee6; }
-    #pay-preview { white-space: pre-wrap; overflow-wrap: anywhere; margin: 1rem 0 1.25rem; font: 13px/1.5 ui-monospace, monospace; }
     #pay-btn { width: 100%; min-height: 3.6rem; border: 0; background: #e4d5bc; color: #000; font: 500 15px/1.1 ui-monospace, monospace; letter-spacing: 0.16em; text-transform: uppercase; cursor: pointer; }
+    #pay-btn:disabled { opacity: 0.4; cursor: not-allowed; }
     body.is-dead { overflow: hidden; background: #000; }
     #void:not([hidden]) { position: fixed; inset: 0; display: grid; place-items: center; margin: 0; background: #000; color: #f3eee6; font: 400 clamp(2.8rem, 12vw, 7rem)/1 Georgia, serif; letter-spacing: 0.28em; }
-    .hero.is-glitched { transform: skewX(-8deg); filter: contrast(1.3); }
   </style>
 </head>
 <body>
+  <div id="wipe" hidden aria-hidden="true"></div>
+  <div id="flatline" hidden aria-hidden="true"></div>
+
   <div id="live">
     <header class="hero">
-      <p class="mark">A site that eats itself</p>
-      <h1>LASTLINE</h1>
-      <p class="lede">Pay to delete a line. When it’s empty, the site dies.</p>
+      <p id="mark" class="mark serif-bit" data-organ="mark" tabindex="0">A site that eats itself</p>
+      <h1 id="name" class="serif-bit" data-organ="name" tabindex="0">LASTLINE</h1>
+      <p id="lede" class="lede serif-bit" data-organ="lede" tabindex="0">Click a piece. Pay. It breaks.</p>
     </header>
 
     <p class="status" aria-live="polite">
-      <span id="count">— lines left</span>
+      <span id="count" class="mono-bit" data-organ="pulse" tabindex="0">— organs left</span>
       <span class="sep" aria-hidden="true">/</span>
-      <span id="price">$2</span>
+      <span id="price" class="mono-bit" data-organ="meter" tabindex="0">next $3</span>
     </p>
 
-    <main>
-      <div id="source" class="source" aria-label="Source of this page"></div>
-    </main>
+    <section class="viscera" aria-label="Body">
+      <button type="button" data-organ="skin">SKIN</button>
+      <button type="button" data-organ="blood">BLOOD</button>
+      <button type="button" data-organ="ghost">GHOST</button>
+      <button type="button" data-organ="voice" class="serif-bit">VOICE</button>
+      <button type="button" data-organ="mono" class="mono-bit">MONO</button>
+      <button type="button" data-organ="scale">SCALE</button>
+      <button type="button" data-organ="grid">GRID</button>
+      <button type="button" data-organ="edge">EDGE</button>
+      <button type="button" data-organ="frame">FRAME</button>
+      <button type="button" data-organ="hand">HAND</button>
+      <button type="button" data-organ="heart" class="heart serif-bit">HEART</button>
+    </section>
+
+    <details class="autopsy" id="autopsy" hidden>
+      <summary>autopsy</summary>
+      <p id="autopsy-body"></p>
+    </details>
   </div>
 
   <p id="void" class="void" hidden>EMPTY</p>
+
+  <div id="hud" hidden>
+    <span id="hud-name">NAME</span>
+    <span id="hud-price">$3</span>
+  </div>
 
   <div id="overlay" class="overlay" hidden>
     <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pay-kicker">
       <p id="pay-kicker" class="pay-kicker">Still live until you pay</p>
       <p id="pay-meta" class="pay-meta"></p>
-      <pre id="pay-preview" class="pay-preview"></pre>
-      <button type="button" id="pay-btn" class="pay-btn">PAY $2</button>
+      <p id="pay-preview" class="pay-preview"></p>
+      <button type="button" id="pay-btn" class="pay-btn">PAY $3</button>
     </div>
   </div>
 

@@ -2,8 +2,8 @@
 
 A site that eats itself.
 
-The page shows its own HTML, CSS, and JavaScript as numbered lines. Click a line, mock-pay, that line is gone. Remaining CSS is injected into the live page, so killing `background` or `font-family` actually breaks the look. When zero lines are left: black screen, one word, **EMPTY**.
+The page is a body. Click a piece you can see — NAME, SKIN, VOICE, HEART — mock-pay, watch it break. Sixteen organs. The heart stays locked until eight others are dead. When the heart is paid: black screen, one word, **EMPTY**.
 
 **Live:** https://sysrootix.github.io/lastline/
 
-Payment is a demo. Nothing is charged. Restore every line with `?reset=1`.
+Payment is a demo. Nothing is charged. Restore the body with `?reset=1`.
